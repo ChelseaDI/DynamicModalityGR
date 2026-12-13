@@ -1,0 +1,23 @@
+data/Images/
+
+# Python 字节码缓存
+__pycache__/
+*.py[cod]
+
+# 训练输出与运行日志
+/log/
+/logs/
+/cross_index/log/
+
+# 原始数据与生成的特征、索引
+/data/raw/
+/data/Arts/
+/data/Games/
+/data/Instruments/*
+!/data/Instruments/Instruments.inter.json
+/data/*/*.emb-*.npy
+.DS_Store
+
+# MACRec 各实验配置生成的索引
+/data/*/*.index_*_MACRec-*.json
+/data/*/*.index_*_kmeans512.json
