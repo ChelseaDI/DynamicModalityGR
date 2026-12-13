@@ -15,6 +15,8 @@ from .data import DATASETS, load_catalog
 from .model import HistoryAttention
 from .train import ROOT
 
+SID_FORMAT = 2
+
 
 class SharedRQVAE(nn.Module):
     def __init__(self, input_width, codes, levels):
@@ -42,18 +44,17 @@ def route(z, centers):
 
 
 def catalog_codes(indices, codes):
-    """Reserve shared token ranges per level and number collisions within each cluster."""
+    """Globally disambiguate items sharing a prefix and reuse identical item aliases."""
     clusters, items, levels = indices.shape
     result = np.empty((clusters, items, levels + 1), dtype=np.int64)
     result[:, :, :levels] = indices + 2 + np.arange(levels) * codes
     collision_start = 2 + levels * codes
+    owners = {}
     for group in result:
-        counts = {}
-        for sid in group:
+        for item, sid in enumerate(group):
             prefix = tuple(sid[:-1])
-            occurrence = counts.get(prefix, 0)
-            sid[-1] = collision_start + occurrence
-            counts[prefix] = occurrence + 1
+            by_item = owners.setdefault(prefix, {})
+            sid[-1] = by_item.setdefault(item, collision_start + len(by_item))
     return result
 
 
@@ -101,7 +102,7 @@ def build(args):
             for batch in fused.split(batch_size)
         ]).numpy()
     sids = catalog_codes(indices.reshape(args.clusters, upstream.item_count, args.levels), args.codes)
-    np.savez(run / "conditional_index.npz", centers=centers.cpu().numpy(),
+    np.savez(run / "conditional_index.npz", sid_format=SID_FORMAT, centers=centers.cpu().numpy(),
              gates=weights.cpu().numpy(), sids=sids)
     torch.save(model.state_dict(), run / "shared_rqvae.pt")
     if len(sids) > 1:

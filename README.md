@@ -72,7 +72,7 @@ candidate fusion weights (`gate`), and the user/target position and original
 item ID needed to identify each prefix. The plot shows modality weight
 histograms and a separately fitted PCA of `z` for each dataset.
 
-After inspecting the attention plots, the single-cluster pipeline can fit global
+After inspecting the attention plots, the pipeline can fit global
 routing centers on training-prefix embeddings, train one shared RQ-VAE across
 the cluster/catalog pairs, and train a T5 on the resulting SID vocabulary.
 
@@ -83,6 +83,15 @@ python -m history_attention.recommend --run "$RUN" --dataset Instruments --devic
 
 Use `--device cuda` for T5 when PyTorch can access a GPU. The T5 is
 initialized from scratch with a vocabulary for SID levels, collision
-disambiguation, and cluster IDs. During training and evaluation, the frozen
-upstream model routes each prefix using its history. A per-cluster trie
-constrains decoding, and the reverse map recovers item IDs for Recall and NDCG.
+disambiguation, and cluster IDs. The frozen upstream model routes each prefix
+using its history to choose the input encoding and training label. At inference
+a global trie admits the distinct SIDs from all clusters. Beam scores include
+EOS and are summed in probability space by original item ID before taking
+top-k. Aliases with the same quantized prefix and item ID share a suffix, and
+distinct items with the same prefix receive separate suffixes. Rebuild any
+previous conditional index and retrain T5 after switching to this SID format.
+
+T5 training uses PCTX-style SID augmentation. Each history item and the target
+independently uses a different SID for the same item with probability 0.7
+when an alternative exists. Use `--augmentation-probability 0` for an
+unaugmented baseline. Validation and test use the routed encoding.
